@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Funktionstrainer Potenzfunktionen</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f8;color:#1f2937;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:1120px;margin:auto;padding:16px}.card{background:#fff;border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 3px 16px #0001}h1{text-align:center;margin:3px 0 5px;color:#102a43}.subtitle{text-align:center;color:#64748b;margin:0 0 16px}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.group{border:1px solid #cbd5e1;border-radius:13px;padding:11px}h2{font-size:1.08rem;margin:0 0 9px}.row{display:flex;gap:8px;flex-wrap:wrap}.choice,.btn{min-height:46px;border:1px solid #cbd5e1;border-radius:11px;background:#f8fafc;padding:9px 13px;font:inherit;font-weight:800;cursor:pointer}.choice.on{background:#dbeafe;border-color:#2563eb;color:#1d4ed8}.btn{background:#2563eb;color:#fff;border:0}.btn.light{background:#f8fafc;color:#334155;border:1px solid #cbd5e1}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.stats{display:flex;gap:15px;font-weight:800;flex-wrap:wrap}.work{display:grid;grid-template-columns:minmax(430px,1.2fr) minmax(300px,.8fr);gap:18px;align-items:start}.graphwrap{overflow:auto}.graph{display:block;width:100%;min-width:420px;height:auto;border:1px solid #cbd5e1;border-radius:14px;background:#fff;touch-action:manipulation;overflow:visible}.taskbox{border:2px solid #dbe3ec;border-radius:14px;padding:15px}.eq{font-size:1.5rem;font-weight:900;text-align:center;padding:13px;border-radius:12px;background:#eff6ff;color:#1e3a5f;margin:8px 0 13px}.hint{color:#64748b;font-size:.94rem;line-height:1.45}.point{padding:9px 11px;border-radius:10px;background:#f8fafc;border:1px solid #cbd5e1;font-weight:800}.pointlist{display:grid;gap:7px;margin:12px 0}.hidden{display:none!important}.feedback{min-height:48px;margin-top:11px;padding:11px;border-radius:11px;text-align:center;font-weight:800;visibility:hidden}.feedback.good{visibility:visible;background:#f0fdf4;color:#15803d}.feedback.bad{visibility:visible;background:#fef2f2;color:#b91c1c}@media(max-width:850px){.work,.controls{grid-template-columns:1fr}.graph{min-width:360px}}
+.author-credit{text-align:right;font-size:.9rem;color:#64748b;margin:10px 2px 4px}
+</style></head>
+<body><main>
+<div class="card"><h1>Funktionstrainer Potenzfunktionen</h1><p class="subtitle">Potenzfunktionen mit natürlichen und negativen ganzzahligen Exponenten sowie Wurzelfunktionen untersuchen und zeichnen</p><div class="controls" style="grid-template-columns:1fr">
+
+<div class="group"><div class="top"><h2>Aufgabentyp</h2><button class="btn light" id="resetProgress" type="button">Lernstand zurücksetzen</button></div><div class="row" id="modeGroup"><button class="choice on" data-mode="graph">Graph erkennen</button><button class="choice" data-mode="draw">Funktion zeichnen</button><button class="choice" data-mode="properties">Eigenschaften</button></div></div></div></div>
+<div class="card"><div class="top"><div class="stats"><span>Richtig: <b id="right">0</b></span><span>Falsch: <b id="wrong">0</b></span><span>Trefferquote: <b id="percent">–</b></span></div></div></div>
+<div class="card work"><section id="graphSection"><h2>Koordinatensystem</h2><div class="graphwrap"><svg id="graph" class="graph" viewBox="0 0 620 620"></svg></div><p class="hint" id="graphHint"></p></section>
+<section class="taskbox"><div class="eq" id="givenEq"></div>
+<div id="graphTask"><h2>Welche Funktion ist dargestellt?</h2><div class="row" id="graphChoices"></div><div class="row" style="margin-top:12px"><button class="btn" id="checkGraph">Prüfen</button><button class="btn light new-task-inline" type="button">Neue Aufgabe</button></div></div>
+<div id="drawTask" class="hidden"><h2 id="drawTitle">Zeichne die Funktion</h2><p class="hint" id="drawHint">Klicke passende Punkte im Koordinatensystem an. Der Trainer rastet auf geeignete Punkte der Funktion ein.</p><div class="pointlist" id="drawPointList"></div><div class="row"><button class="btn" id="checkDraw">Prüfen</button><button class="btn light new-task-inline" type="button">Neue Aufgabe</button><button class="btn light" id="clearDraw">Punkte löschen</button></div></div>
+<div id="propertiesTask" class="hidden"><h2>Eigenschaften</h2><p class="hint">Alle Fragen beziehen sich auf dieselbe Funktion.</p><div class="point" id="propertyProgress"></div><div id="propertyQuestion" style="font-size:1.08rem;font-weight:800;margin:12px 0"></div><div id="propertyAnswer"></div><div class="row" style="margin-top:12px"><button class="btn" id="checkProperty">Prüfen</button><button class="btn light new-task-inline" type="button">Neue Aufgabe</button><button class="btn light hidden" id="nextProperty">Nächste Eigenschaft</button></div></div>
+<div id="feedback" class="feedback"></div></section></div><footer class="author-credit">Erstellt von Marion Klugmann (Oktober 2026) mit freundlicher Unterstützung von ChatGPT</footer></main>
+<script>
+const $=id=>document.getElementById(id),svg=$('graph'),NS='http://www.w3.org/2000/svg',SIZE=620,PAD=58,PLOT=504;
+let mode='graph',R=0,W=0,locked=false,task=null,propertyStep=0,selected=[],taskDeck=[],lastTaskKey='';
+const STORAGE_KEY='potenz_wurzel_adaptiv_v1';
+let mastered={graph:[],draw:[],properties:[]},firstTry=true,propertiesPerfect=true;
+try{const saved=JSON.parse(localStorage.getItem(STORAGE_KEY)||'{}');for(const m of Object.keys(mastered))if(Array.isArray(saved[m]))mastered[m]=saved[m].filter(x=>typeof x==='string')}catch(e){}
+function saveProgress(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(mastered))}catch(e){}}
+function masteryKey(t){return t.kind+':'+t.n}
+function markMastered(){if(!firstTry||mastered[mode].includes(masteryKey(task)))return;mastered[mode].push(masteryKey(task));saveProgress();taskDeck=taskDeck.filter(t=>!mastered[mode].includes(masteryKey(t)))}
+function remainingTasks(){return allFunctions().filter(t=>!mastered[mode].includes(masteryKey(t)))}
+function completedMessage(){const names={graph:'Graph erkennen',draw:'Funktion zeichnen',properties:'Eigenschaften'};return 'Alle Funktionen im Aufgabentyp „'+names[mode]+'“ wurden beim ersten Versuch richtig gelöst. Mit „Lernstand zurücksetzen“ kannst du wieder von vorne beginnen.'}
+
+const rnd=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+function el(tag,a={},txt=''){const e=document.createElementNS(NS,tag);Object.entries(a).forEach(([k,v])=>e.setAttribute(k,v));if(txt)e.textContent=txt;return e}
+function stats(){$('right').textContent=R;$('wrong').textContent=W;$('percent').textContent=R+W?Math.round(100*R/(R+W))+' %':'–'}
+function sup(n){return String(n).replace(/-/g,'⁻').replace(/0/g,'⁰').replace(/1/g,'¹').replace(/2/g,'²').replace(/3/g,'³').replace(/4/g,'⁴').replace(/5/g,'⁵')}
+function label(t){
+ if(t.kind==='root')return 'f(x) = √x';
+ if(t.n<0 && t.form==='fraction'){
+   const p=Math.abs(t.n);
+   return p===1?'f(x) = 1/x':'f(x) = 1/x'+sup(p);
+ }
+ return 'f(x) = x'+sup(t.n);
+}
+function value(t,x){if(t.kind==='root'){if(x<0)return NaN;return Math.pow(x,1/t.n)}if(t.n<0&&Math.abs(x)<1e-12)return NaN;return Math.pow(x,t.n)}
+function fmt(n){if(Math.abs(n)<1e-10)n=0;let s=(Math.round(n*100)/100).toString().replace('.',',');return s}
+function requiredPoints(t){return t.kind==='root'||Math.abs(t.n)===4?4:5}
+function scaleFor(t){
+ if(t.kind==='root'){
+   // Wurzelfunktionen: x- und y-Achse in Einerschritten und mit identischer
+   // Längeneinheit. Der quadratische Plotbereich umfasst auf beiden Achsen
+   // denselben Zahlenbereich, damit 1 Einheit horizontal = 1 Einheit vertikal ist.
+   return{xMin:-1,xMax:9,yMin:-1,yMax:9,xStep:1,yStep:1};
+ }
+ if(t.n<0){let m=Math.abs(t.n)>=3?18:6;return{xMin:-2.5,xMax:2.5,yMin:-m,yMax:m,xStep:.5,yStep:m>10?4:1};}
+ // Natürliche Exponenten: gleiche Längeneinheit auf beiden Achsen und x-Beschriftung in Einerschritten.
+ if(t.n===4)return{xMin:-2,xMax:2,yMin:-16,yMax:16,xStep:1,yStep:1};
+ let m=8;return{xMin:-m,xMax:m,yMin:-m,yMax:m,xStep:1,yStep:1};
+}
+function xy(x,y,s){return[PAD+(x-s.xMin)/(s.xMax-s.xMin)*PLOT,PAD+(s.yMax-y)/(s.yMax-s.yMin)*PLOT]}
+function candidatePoints(t){
+ if(t.kind==='root'){
+  if(t.n===2)return[[0,0],[.25,.5],[1,1],[2.25,1.5],[4,2],[9,3]];
+  if(t.n===3)return[[0,0],[1,1],[8,2],[27,3]];
+  if(t.n===4)return[[0,0],[.0625,.5],[1,1],[5.0625,1.5],[16,2]];
+  return[[0,0],[.03125,.5],[1,1],[7.59375,1.5]];
+ }
+ if(t.n<0)return[-2,-1,-.5,.5,1,2].map(x=>[x,value(t,x)]);
+ return[-2,-1,0,1,2].map(x=>[x,value(t,x)]);
+}
+function allFunctions(){
+ const a=[2,3,4].map(n=>({kind:'power',n}));
+ const b=[-1,-2,-3,-4].map(n=>({kind:'power',n}));
+ return [...a,...b,{kind:'root',n:2}];
+}
+function sameFunction(a,b){return a.kind===b.kind&&a.n===b.n&&((a.form||'power')===(b.form||'power'))}
+function taskKey(t){return t.kind+':'+t.n+':'+(t.form||'power')}
+function shuffle(a){
+ for(let i=a.length-1;i>0;i--){let j=rnd(0,i);[a[i],a[j]]=[a[j],a[i]]}
+ return a;
+}
+function taskPoolForMode(){
+ const base=remainingTasks();
+ if(mode==='draw')return base.map(t=>({...t,form:t.kind==='power'&&t.n<0&&Math.random()<.5?'fraction':'power'}));
+ return base.map(t=>({...t,form:t.kind==='power'&&t.n<0&&Math.random()<.5?'fraction':'power'}));
+}
+
+function nextMixedTask(){
+ if(!taskDeck.length){
+   taskDeck=shuffle(taskPoolForMode());
+   if(taskDeck.length>1 && taskKey(taskDeck[taskDeck.length-1])===lastTaskKey){
+     [taskDeck[0],taskDeck[taskDeck.length-1]]=[taskDeck[taskDeck.length-1],taskDeck[0]];
+   }
+ }
+ let t=taskDeck.pop();
+ lastTaskKey=taskKey(t);
+ return t;
+}
+function makeTask(){
+ firstTry=true;propertiesPerfect=true;
+ if(!remainingTasks().length){
+   task=null;locked=true;
+   $('graphTask').classList.add('hidden');
+   $('drawTask').classList.add('hidden');
+   $('propertiesTask').classList.add('hidden');
+   $('givenEq').textContent='Lernziel erreicht!';
+   $('feedback').className='feedback good';
+   $('feedback').textContent=completedMessage();
+   svg.innerHTML='';$('graphHint').textContent='';
+   return;
+ }
+ task=nextMixedTask();
+ propertyStep=0;selected=[];locked=false;
+ $('feedback').className='feedback';$('feedback').textContent='';
+ $('graphTask').classList.toggle('hidden',mode!=='graph');
+ $('drawTask').classList.toggle('hidden',mode!=='draw');
+ $('propertiesTask').classList.toggle('hidden',mode!=='properties');
+ $('givenEq').textContent=mode==='graph'?'Wähle die passende Funktionsgleichung.':label(task);
+ if(mode==='draw'){
+   let need=requiredPoints(task);
+   $('drawTitle').textContent='Zeichne die Funktion mit '+need+' Punkten';
+   $('drawHint').textContent='Klicke nacheinander '+(need===4?'vier':'fünf')+' passende Punkte im Koordinatensystem an. Der Trainer rastet auf geeignete Punkte der Funktion ein.';
+ }
+ renderDrawList();grid();
+ if(mode==='graph')renderChoices();else if(mode==='properties')renderProperty();
+}
+function grid(){let s=scaleFor(task);svg.innerHTML='';svg.appendChild(el('rect',{x:PAD,y:PAD,width:PLOT,height:PLOT,fill:'#fff',stroke:'#cbd5e1'}));
+ function ticks(min,max,step){let a=[];let start=Math.ceil(min/step)*step;for(let v=start;v<=max+1e-9;v+=step)a.push(Math.round(v*1000)/1000);return a}
+ ticks(s.xMin,s.xMax,s.xStep).forEach(v=>{let X=xy(v,0,s)[0],major=Math.abs(v)<1e-9;svg.appendChild(el('line',{x1:X,y1:PAD,x2:X,y2:PAD+PLOT,stroke:major?'#000':'#e2e8f0','stroke-width':major?2.4:1}));if(!major){let y0=Math.min(PAD+PLOT-5,Math.max(PAD+16,xy(0,0,s)[1]+18));svg.appendChild(el('text',{x:X,y:y0,'text-anchor':'middle','font-size':12,fill:'#64748b'},fmt(v)))}});
+ ticks(s.yMin,s.yMax,s.yStep).forEach(v=>{let Y=xy(0,v,s)[1],major=Math.abs(v)<1e-9;svg.appendChild(el('line',{x1:PAD,y1:Y,x2:PAD+PLOT,y2:Y,stroke:major?'#000':'#e2e8f0','stroke-width':major?2.4:1}));if(!major){let x0=Math.min(PAD+PLOT-8,Math.max(PAD+30,xy(0,0,s)[0]-8));svg.appendChild(el('text',{x:x0,y:Y+4,'text-anchor':'end','font-size':12,fill:'#000'},fmt(v)))}});
+ // Schwarze Teilstriche direkt auf den Achsen.
+ const origin=xy(0,0,s);
+ if(s.yMin<=0&&s.yMax>=0)ticks(s.xMin,s.xMax,s.xStep).forEach(v=>{let X=xy(v,0,s)[0];svg.appendChild(el('line',{x1:X,y1:origin[1]-4,x2:X,y2:origin[1]+4,stroke:'#000','stroke-width':1.4}))});
+ if(s.xMin<=0&&s.xMax>=0)ticks(s.yMin,s.yMax,s.yStep).forEach(v=>{let Y=xy(0,v,s)[1];svg.appendChild(el('line',{x1:origin[0]-4,y1:Y,x2:origin[0]+4,y2:Y,stroke:'#000','stroke-width':1.4}))});
+ if(mode!=='draw')drawCurve(s);else drawSelected(s);
+ if(task.n<0){let X=xy(0,0,s)[0],Y=xy(0,0,s)[1];svg.appendChild(el('line',{x1:X,y1:PAD,x2:X,y2:PAD+PLOT,stroke:'#000','stroke-width':1.7,'stroke-dasharray':'7 6'}));svg.appendChild(el('line',{x1:PAD,y1:Y,x2:PAD+PLOT,y2:Y,stroke:'#000','stroke-width':1.7,'stroke-dasharray':'7 6'}))}
+ $('graphHint').textContent=mode==='draw'?'Die Skala ist an die aktuelle Funktion angepasst. Setze '+(requiredPoints(task)===4?'vier':'fünf')+' charakteristische Punkte.': 'Die Achsenskalierung wird automatisch so gewählt, dass der charakteristische Verlauf gut erkennbar ist.';
+}
+function drawCurve(s){let d='',pen=false;for(let px=PAD;px<=PAD+PLOT;px+=1){let x=s.xMin+(px-PAD)/PLOT*(s.xMax-s.xMin),y=value(task,x),py=xy(x,y,s)[1],ok=Number.isFinite(y)&&py>=PAD-4&&py<=PAD+PLOT+4;if(ok){d+=(pen?'L':'M')+px.toFixed(1)+' '+py.toFixed(1)+' ';pen=true}else pen=false}if(d)svg.appendChild(el('path',{d,fill:'none',stroke:'#2563eb','stroke-width':4,'stroke-linecap':'round'}))}
+function drawSelected(s){selected.forEach((p,i)=>{let q=xy(p[0],p[1],s);svg.appendChild(el('circle',{cx:q[0],cy:q[1],r:8,fill:'#2563eb',stroke:'#fff','stroke-width':3}));svg.appendChild(el('text',{x:q[0]+10,y:q[1]-9,'font-size':12,'font-weight':800,fill:'#1d4ed8'},'P'+(i+1)))})}
+function renderDrawList(){$('drawPointList').innerHTML='';let need=task?requiredPoints(task):5;for(let i=0;i<need;i++){let d=document.createElement('div');d.className='point';d.textContent='Punkt '+(i+1)+': '+(selected[i]?`(${fmt(selected[i][0])} | ${fmt(selected[i][1])})`:'–');$('drawPointList').appendChild(d)}}
+svg.addEventListener('click',e=>{if(mode!=='draw'||locked||selected.length>=requiredPoints(task))return;let s=scaleFor(task),r=svg.getBoundingClientRect(),px=(e.clientX-r.left)*SIZE/r.width,py=(e.clientY-r.top)*SIZE/r.height,cands=candidatePoints(task).filter(p=>!selected.some(q=>Math.abs(q[0]-p[0])<1e-9&&Math.abs(q[1]-p[1])<1e-9));if(!cands.length)return;let best=cands.map(p=>{let q=xy(p[0],p[1],s);return{p,d:(q[0]-px)**2+(q[1]-py)**2}}).sort((a,b)=>a.d-b.d)[0];let maxDist=55;if(Math.sqrt(best.d)>maxDist){$('feedback').className='feedback bad';$('feedback').textContent='Klicke näher an einen passenden Punkt der Funktion.';return}selected.push(best.p);$('feedback').className='feedback';renderDrawList();grid()});
+$('clearDraw').onclick=()=>{if(locked)return;selected=[];renderDrawList();$('feedback').className='feedback';grid()};
+$('checkDraw').onclick=()=>{if(locked)return;let need=requiredPoints(task);if(selected.length<need){firstTry=false;$('feedback').className='feedback bad';$('feedback').textContent='Setze zuerst '+(need===4?'vier':'fünf')+' Punkte.';return}if(firstTry)markMastered();R++;locked=true;stats();$('feedback').className='feedback good';$('feedback').textContent='Richtig! Die Punkte liegen auf der Funktion. Der vollständige Graph wird jetzt eingeblendet.';let s=scaleFor(task);drawCurve(s)};
+function candidates(){
+ const all=allFunctions().map(t=>{
+  if(t.kind==='power'&&t.n<0)return {...t,form:Math.random()<0.5?'power':'fraction'};
+  return {...t,form:'power'};
+ });
+ let others=all.filter(t=>!sameFunction(t,task));
+ for(let i=others.length-1;i>0;i--){let j=rnd(0,i);[others[i],others[j]]=[others[j],others[i]]}
+ let out=[task,...others.slice(0,4)];
+ for(let i=out.length-1;i>0;i--){let j=rnd(0,i);[out[i],out[j]]=[out[j],out[i]]}
+ return out;
+}
+function renderChoices(){
+ $('graphChoices').innerHTML='';
+ candidates().forEach(t=>{
+   let b=document.createElement('button');
+   b.className='choice';b.textContent=label(t);
+   b.dataset.kind=t.kind;b.dataset.n=t.n;
+   b.onclick=()=>{if(locked)return;document.querySelectorAll('#graphChoices .choice').forEach(x=>x.classList.remove('on'));b.classList.add('on')};
+   $('graphChoices').appendChild(b);
+ });
+}
+$('checkGraph').onclick=()=>{
+ if(locked)return;
+ let b=document.querySelector('#graphChoices .choice.on');
+ if(!b){firstTry=false;return feedback(false,'Wähle zuerst eine Funktion.',false)}
+ let ok=b.dataset.kind===task.kind&&Number(b.dataset.n)===task.n;
+ if(!ok)firstTry=false;
+ if(ok)markMastered();
+ feedback(ok,ok?'Richtig!':'Noch nicht richtig. Achte besonders auf Definitionsbereich, Symmetrie, Steilheit und den Verlauf nahe x = 0.',ok);
+};
+const seq=['domain','range','symmetry','monotony','limit','asymptote'];
+function props(t){let even=t.n%2===0;if(t.kind==='root')return{domain:'[0; ∞)',range:'[0; ∞)',symmetry:'keine',monotony:'streng monoton steigend',limit:'x → ∞: f(x) → ∞',asymptote:'keine'};if(t.n>0)return{domain:'ℝ',range:even?'[0; ∞)':'ℝ',symmetry:even?'achsensymmetrisch zur y-Achse':'punktsymmetrisch zum Ursprung',monotony:even?'für x ≤ 0 fallend, für x ≥ 0 steigend':'streng monoton steigend',limit:even?'x → ±∞: f(x) → ∞':'x → ∞: f(x) → ∞; x → −∞: f(x) → −∞',asymptote:'keine'};return{domain:'ℝ \\ {0}',range:even?'(0; ∞)':'ℝ \\ {0}',symmetry:even?'achsensymmetrisch zur y-Achse':'punktsymmetrisch zum Ursprung',monotony:even?'auf (−∞;0) steigend und auf (0;∞) fallend':'auf (−∞;0) und (0;∞) jeweils fallend',limit:even?'x → ±∞: f(x) → 0; x → 0±: f(x) → ∞':'x → ±∞: f(x) → 0; x → 0⁺: f(x) → ∞; x → 0⁻: f(x) → −∞',asymptote:'x = 0 und y = 0'}}
+const q={domain:'Wie lautet der Definitionsbereich?',range:'Wie lautet der Wertebereich?',symmetry:'Welche Symmetrie besitzt der Graph?',monotony:'Wie ist das Monotonieverhalten?',limit:'Wie verhält sich die Funktion im Unendlichen?',asymptote:'Welche Asymptote(n) besitzt der Graph?'};
+function renderProperty(){locked=false;$('feedback').className='feedback';$('nextProperty').classList.add('hidden');$('checkProperty').classList.remove('hidden');let k=seq[propertyStep],correct=props(task)[k];$('propertyProgress').textContent=`Eigenschaft ${propertyStep+1} von ${seq.length}`;$('propertyQuestion').textContent=q[k];let options=[correct],distract={domain:['ℝ','[0; ∞)','ℝ \\ {0}'],range:['ℝ','[0; ∞)','(0; ∞)','ℝ \\ {0}'],symmetry:['keine','achsensymmetrisch zur y-Achse','punktsymmetrisch zum Ursprung'],monotony:['streng monoton steigend','streng monoton fallend','für x ≤ 0 fallend, für x ≥ 0 steigend','auf (−∞;0) und (0;∞) jeweils fallend'],limit:['x → ±∞: f(x) → ∞','x → ±∞: f(x) → 0','x → ∞: f(x) → ∞; x → −∞: f(x) → −∞'],asymptote:['keine','x = 0','y = 0','x = 0 und y = 0']}[k];for(let x of distract)if(!options.includes(x))options.push(x);options=options.slice(0,4).sort(()=>Math.random()-.5);$('propertyAnswer').innerHTML='';let row=document.createElement('div');row.className='row';options.forEach(x=>{let b=document.createElement('button');b.className='choice';b.textContent=x;b.dataset.correct=x===correct?'1':'0';b.onclick=()=>{if(locked)return;row.querySelectorAll('.choice').forEach(z=>z.classList.remove('on'));b.classList.add('on')};row.appendChild(b)});$('propertyAnswer').appendChild(row)}
+$('checkProperty').onclick=()=>{if(locked)return;let b=document.querySelector('#propertyAnswer .choice.on');if(!b){firstTry=false;propertiesPerfect=false;return feedback(false,'Wähle zuerst eine Antwort.',false)}let ok=b.dataset.correct==='1';if(!ok){firstTry=false;propertiesPerfect=false;}if(ok&&propertyStep===seq.length-1&&propertiesPerfect)markMastered();feedback(ok,ok?'Richtig!':'Noch nicht richtig. Nutze den Graphen und die charakteristischen Eigenschaften.',ok);if(ok){$('checkProperty').classList.add('hidden');if(propertyStep<seq.length-1)$('nextProperty').classList.remove('hidden')}};
+$('nextProperty').onclick=()=>{propertyStep++;renderProperty()};
+function feedback(ok,msg,score){if(score){R++;locked=true}else if(msg.startsWith('Noch'))W++;$('feedback').className='feedback '+(ok?'good':'bad');$('feedback').textContent=msg;stats()}
+document.querySelectorAll('#modeGroup .choice').forEach(b=>b.onclick=()=>{document.querySelectorAll('#modeGroup .choice').forEach(x=>x.classList.remove('on'));b.classList.add('on');mode=b.dataset.mode;taskDeck=[];makeTask()});
+document.querySelectorAll('.new-task-inline').forEach(b=>b.addEventListener('click',makeTask));
+$('resetProgress').addEventListener('click',()=>{if(!confirm('Lernstand für alle drei Aufgabentypen zurücksetzen?'))return;mastered={graph:[],draw:[],properties:[]};saveProgress();taskDeck=[];lastTaskKey='';makeTask()});
+makeTask();
+</script></body></html>
